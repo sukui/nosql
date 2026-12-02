@@ -103,16 +103,26 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
+        try {
+            $redis = new Redis($conn);
 
-        $redis = self::wrapperCache($redis, $config);
+            $redis = self::wrapperCache($redis, $config);
 
-        $realKey = self::getRealKey($config, $keys);
-        $result = (yield $redis->$func($realKey, ...$args));
-        
-        $ttl = isset($config['exp']) ? $config['exp'] : 0;
-        if($result && $ttl){
-            yield self::expire($redis, $realKey, $ttl);
+            $realKey = self::getRealKey($config, $keys);
+            $result = (yield $redis->$func($realKey, ...$args));
+
+            $ttl = isset($config['exp']) ? $config['exp'] : 0;
+            if($result && $ttl){
+                yield self::expire($redis, $realKey, $ttl);
+            }
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
         }
 
         yield self::deleteActiveConnectionFromContext($conn);
@@ -131,15 +141,25 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
-        $redis = self::wrapperCache($redis, $config);
-        $realKey = self::getRealKey($config, $keys);
-        $result = (yield $redis->get($realKey));
-        //gzdecode
-        if ($result && isset($config['encode']) && $config['encode'] == 'gz') {
-            $result = gzdecode($result);
+        try {
+            $redis = new Redis($conn);
+            $redis = self::wrapperCache($redis, $config);
+            $realKey = self::getRealKey($config, $keys);
+            $result = (yield $redis->get($realKey));
+            //gzdecode
+            if ($result && isset($config['encode']) && $config['encode'] == 'gz') {
+                $result = gzdecode($result);
+            }
+            $result = self::decode($result);
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
         }
-        $result = self::decode($result);
 
         yield self::deleteActiveConnectionFromContext($conn);
         $conn->release();
@@ -158,11 +178,21 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
-        $redis = self::wrapperCache($redis, $config);
-        $realKey = self::getRealKey($config, $keys);
-        $result = (yield $redis->hGet($realKey, $field));
-        $result = self::decode($result);
+        try {
+            $redis = new Redis($conn);
+            $redis = self::wrapperCache($redis, $config);
+            $realKey = self::getRealKey($config, $keys);
+            $result = (yield $redis->hGet($realKey, $field));
+            $result = self::decode($result);
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
+        }
 
         yield self::deleteActiveConnectionFromContext($conn);
         $conn->release();
@@ -180,17 +210,27 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
-        $redis = self::wrapperCache($redis, $config);
-        $realKey = self::getRealKey($config, $keys);
-        $oriFields = $fields;
-        $results = (yield $redis->hMGet($realKey, ...$fields));
+        try {
+            $redis = new Redis($conn);
+            $redis = self::wrapperCache($redis, $config);
+            $realKey = self::getRealKey($config, $keys);
+            $oriFields = $fields;
+            $results = (yield $redis->hMGet($realKey, ...$fields));
 
-        $retval = [];
-        if ($results) {
-            foreach ($results as $k => $result) {
-                $retval[$oriFields[$k]] = self::decode($result);
+            $retval = [];
+            if ($results) {
+                foreach ($results as $k => $result) {
+                    $retval[$oriFields[$k]] = self::decode($result);
+                }
             }
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
         }
 
         yield self::deleteActiveConnectionFromContext($conn);
@@ -209,14 +249,24 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
-        $redis = self::wrapperCache($redis, $config);
-        $realKey = self::getRealKey($config, $keys);
-        $result = (yield $redis->hSet($realKey, $field, $value));
-        
-        $ttl = isset($config['exp']) ? $config['exp'] : 0;
-        if($result && $ttl){
-            yield self::expire($redis, $realKey, $ttl);
+        try {
+            $redis = new Redis($conn);
+            $redis = self::wrapperCache($redis, $config);
+            $realKey = self::getRealKey($config, $keys);
+            $result = (yield $redis->hSet($realKey, $field, $value));
+
+            $ttl = isset($config['exp']) ? $config['exp'] : 0;
+            if($result && $ttl){
+                yield self::expire($redis, $realKey, $ttl);
+            }
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
         }
 
         yield self::deleteActiveConnectionFromContext($conn);
@@ -235,20 +285,30 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
-        $redis = self::wrapperCache($redis, $config);
-        $realKey = self::getRealKey($config, $keys);
+        try {
+            $redis = new Redis($conn);
+            $redis = self::wrapperCache($redis, $config);
+            $realKey = self::getRealKey($config, $keys);
 
-        $params = [];
-        foreach ($kv as $k => $v) {
-            $params[] = $k;
-            $params[] = $v;
-        }
-        $result = (yield $redis->hMSet($realKey, ...$params));
+            $params = [];
+            foreach ($kv as $k => $v) {
+                $params[] = $k;
+                $params[] = $v;
+            }
+            $result = (yield $redis->hMSet($realKey, ...$params));
 
-        $ttl = isset($config['exp']) ? $config['exp'] : 0;
-        if($result && $ttl){
-            yield self::expire($redis, $realKey, $ttl);
+            $ttl = isset($config['exp']) ? $config['exp'] : 0;
+            if($result && $ttl){
+                yield self::expire($redis, $realKey, $ttl);
+            }
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
         }
 
         yield self::deleteActiveConnectionFromContext($conn);
@@ -267,9 +327,19 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
-        $realKey = self::getRealKey($config, $keys);
-        $result = (yield $redis->hExists($realKey, $field));
+        try {
+            $redis = new Redis($conn);
+            $realKey = self::getRealKey($config, $keys);
+            $result = (yield $redis->hExists($realKey, $field));
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
+        }
 
         yield self::deleteActiveConnectionFromContext($conn);
         $conn->release();
@@ -287,9 +357,19 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
-        $realKey = self::getRealKey($config, $keys);
-        $result = (yield $redis->hGetAll($realKey));
+        try {
+            $redis = new Redis($conn);
+            $realKey = self::getRealKey($config, $keys);
+            $result = (yield $redis->hGetAll($realKey));
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
+        }
 
         yield self::deleteActiveConnectionFromContext($conn);
         $conn->release();
@@ -307,9 +387,19 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
-        $realKey = self::getRealKey($config, $keys);
-        $result = (yield $redis->hKeys($realKey));
+        try {
+            $redis = new Redis($conn);
+            $realKey = self::getRealKey($config, $keys);
+            $result = (yield $redis->hKeys($realKey));
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
+        }
 
         yield self::deleteActiveConnectionFromContext($conn);
         $conn->release();
@@ -327,10 +417,20 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
-        $redis = self::wrapperCache($redis, $config);
-        $realKey = self::getRealKey($config, $keys);
-        $result = (yield $redis->hDel($realKey));
+        try {
+            $redis = new Redis($conn);
+            $redis = self::wrapperCache($redis, $config);
+            $realKey = self::getRealKey($config, $keys);
+            $result = (yield $redis->hDel($realKey));
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
+        }
 
         yield self::deleteActiveConnectionFromContext($conn);
         $conn->release();
@@ -350,21 +450,31 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
-        $redis = self::wrapperCache($redis, $config);
-        $realKey = self::getRealKey($config, $keys);
-        if (is_array($value)) {
-            $value = json_encode($value);
-        }
+        try {
+            $redis = new Redis($conn);
+            $redis = self::wrapperCache($redis, $config);
+            $realKey = self::getRealKey($config, $keys);
+            if (is_array($value)) {
+                $value = json_encode($value);
+            }
 
-        if (isset($config['encode']) && $config['encode'] == 'gz') {
-            $value = gzencode($value, 1);
-        }
-        $result = (yield $redis->set($realKey, $value));
-        
-        $ttl = isset($config['exp']) ? $config['exp'] : 0;
-        if($result && $ttl){
-            yield self::expire($redis, $realKey, $ttl);
+            if (isset($config['encode']) && $config['encode'] == 'gz') {
+                $value = gzencode($value, 1);
+            }
+            $result = (yield $redis->set($realKey, $value));
+
+            $ttl = isset($config['exp']) ? $config['exp'] : 0;
+            if($result && $ttl){
+                yield self::expire($redis, $realKey, $ttl);
+            }
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
         }
 
         yield self::deleteActiveConnectionFromContext($conn);
@@ -383,11 +493,21 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
-        $redis = self::wrapperCache($redis, $config);
-        $realKey = self::getRealKey($config, $keys);
+        try {
+            $redis = new Redis($conn);
+            $redis = self::wrapperCache($redis, $config);
+            $realKey = self::getRealKey($config, $keys);
 
-        $result = (yield $redis->incr($realKey));
+            $result = (yield $redis->incr($realKey));
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
+        }
 
         yield self::deleteActiveConnectionFromContext($conn);
         $conn->release();
@@ -406,22 +526,32 @@ class Cache
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
 
-        $redis = new Redis($conn);
-        $realKeys = [];
-        foreach ($keysArr as $keys) {
-            $realKeys[] = self::getRealKey($config, $keys);
-        }
-
-        $result = (yield $redis->mget(...$realKeys));
-
-        $gz = isset($config['encode']) && $config['encode'] == 'gz';
-        if ($result && $gz) {
-            foreach ($result as &$item) {
-                if ($item !== null) {
-                    $item = gzdecode($item);
-                }
+        try {
+            $redis = new Redis($conn);
+            $realKeys = [];
+            foreach ($keysArr as $keys) {
+                $realKeys[] = self::getRealKey($config, $keys);
             }
-            unset($item);
+
+            $result = (yield $redis->mget(...$realKeys));
+
+            $gz = isset($config['encode']) && $config['encode'] == 'gz';
+            if ($result && $gz) {
+                foreach ($result as &$item) {
+                    if ($item !== null) {
+                        $item = gzdecode($item);
+                    }
+                }
+                unset($item);
+            }
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
         }
 
         yield self::deleteActiveConnectionFromContext($conn);
@@ -442,25 +572,35 @@ class Cache
 
         $redisObj = self::init($config['connection']);
         $conn = (yield $redisObj->getConnection($config['connection']));
-        $redis = new Redis($conn);
-        $redis = self::wrapperCache($redis, $config);
-        $gz = isset($config['encode']) && $config['encode'] == 'gz';
-        $ttl = isset($config['exp']) ? $config['exp'] : 0;
+        try {
+            $redis = new Redis($conn);
+            $redis = self::wrapperCache($redis, $config);
+            $gz = isset($config['encode']) && $config['encode'] == 'gz';
+            $ttl = isset($config['exp']) ? $config['exp'] : 0;
 
-        if ($ttl) {
-            $result = true;
-            foreach ($keysArr as $i => $keys) {
-                $realKey = self::getRealKey($config, $keys);
-                $value = $gz ? gzencode($values[$i], 1) : $values[$i];
-                $result = $result && (yield $redis->setex($realKey, $ttl, $value));
+            if ($ttl) {
+                $result = true;
+                foreach ($keysArr as $i => $keys) {
+                    $realKey = self::getRealKey($config, $keys);
+                    $value = $gz ? gzencode($values[$i], 1) : $values[$i];
+                    $result = $result && (yield $redis->setex($realKey, $ttl, $value));
+                }
+            } else {
+                $args = [];
+                foreach ($keysArr as $i => $keys) {
+                    $args[] = self::getRealKey($config, $keys);
+                    $args[] = $gz ? gzencode($values[$i], 1) : $values[$i];
+                }
+                $result = (yield $redis->mset(...$args));
             }
-        } else {
-            $args = [];
-            foreach ($keysArr as $i => $keys) {
-                $args[] = self::getRealKey($config, $keys);
-                $args[] = $gz ? gzencode($values[$i], 1) : $values[$i];
-            }
-            $result = (yield $redis->mset(...$args));
+        } catch (\Throwable $t) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $t;
+        } catch (\Exception $e) {
+            yield self::deleteActiveConnectionFromContext($conn);
+            $conn->close();
+            throw $e;
         }
 
         yield self::deleteActiveConnectionFromContext($conn);
